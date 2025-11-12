@@ -12,7 +12,7 @@ if [[ ! -d /opt/homebrew/opt/gh ]]
 then
   echo "please run these commands to set up the github cli:"
   echo "brew install gh"
-  echo "gh login"
+  echo "gh auth"
   exit 1
 fi
 
