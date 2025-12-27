@@ -1,0 +1,28 @@
+# make sure we have openjdk installed
+if [[ ! -f /opt/homebrew/opt/openjdk/bin/java ]]
+then
+  echo "please install openjdk with this command:"
+  echo "brew install openjdk"
+fi
+
+# let's make sure we have the github cli
+if [[ ! -d /opt/homebrew/opt/gh ]]
+then
+  echo "please run these commands to set up the github cli:"
+  echo "brew install gh"
+  echo "gh auth"
+  exit 1
+fi
+
+# let's make sure we have the rascal jar
+if [[ -z "$(find ~/.rascal -type f -regex ".*[0-9].jar")" ]]
+then
+
+  mkdir -p ~/.rascal
+
+  # invocation should be something like this
+  gh release download -R github.com/usethesource/rascal --pattern "*[0-9].jar" -D ~/.rascal/
+
+fi
+
+
