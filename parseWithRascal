@@ -1,0 +1,90 @@
+#!/bin/bash
+
+if [[ $# != 2 ]]
+then
+  echo "Usage: parseWithRascal <grammar-file> <absolute-path-to-parse-target>"
+  exit 1
+fi
+
+execDir="$(dirname $0)"
+source $execDir/commonPrefix
+
+# similar to the standard rascal command in this repo but with some flavor
+# to start we'll keep it mostly proof of concept
+# could stand some refactoring to limit copy pasta
+fileFound=""
+
+if [[ -f $1 ]]
+then
+  fileFound="$1"
+fi
+
+if [[ -f "${1}.rsc" ]]
+then
+  fileFound="${1}.rsc"
+fi
+
+if [[ -z "$fileFound" ]]
+then
+  echo "Grammar specified is not a valid rascal file"
+  exit 2
+fi
+
+echo "fileFound is $fileFound"
+
+#module=`head -n 1 $fileFound | sed 's/module *//'`
+module=`sed -n 's/^module *//p' $fileFound | head -n 1`
+if [[ -z $module ]]
+then
+  echo "no module declared in source file"
+
+  exit 1
+fi
+
+echo "module is $module"
+
+moduleDirFragment=`echo "$module" | sed 's/\\\\//g' | sed 's|::|/|g'`
+
+echo "moduleDirFragment is $moduleDirFragment"
+
+# find top level syntax nonterminal
+start=`cat $fileFound | awk '/^\s*start syntax/ {print $3}'`
+echo "syntax start is $start"
+  tmpDir=`mktemp -d`
+
+  mkdir $tmpDir/META-INF
+
+  echo "Project-Name: convenientRascal" > $tmpDir/META-INF/RASCAL.MF
+  echo "Source: src/$moduleDirFragment/rascal" >> $tmpDir/META-INF/RASCAL.MF
+
+  mkdir -p $tmpDir/src/$moduleDirFragment/rascal
+
+  cp $fileFound $tmpDir/src/$moduleDirFragment/rascal/
+
+
+  echo "module Parse" > $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo "import ${module};" >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo "import IO;" >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo "import ParseTree;" >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+
+  echo >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo 'int main(list[str] args) {' >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo "  println(parse(#start[$start], |file://$2|));" >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo '  return 0;' >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+  echo '}' >> $tmpDir/src/$moduleDirFragment/rascal/Parse.rsc
+
+  # debug prints
+  echo "file we're parsing is $2"
+  echo "contents of tmpDir:"
+  find $tmpDir -type f | while read line
+  do
+    echo $line
+    cat $line
+  done 
+  # end debug
+
+  cd $tmpDir
+
+
+  /opt/homebrew/opt/openjdk/bin/java -jar ~/.rascal/rascal-*.jar Parse.rsc ${@:3} 
